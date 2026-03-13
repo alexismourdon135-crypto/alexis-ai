@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Alexis AI Vision</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0A0A0A;--s1:#111;--s2:#171717;--s3:#1F1F1F;
+  --b1:#242424;--b2:#2E2E2E;--b3:#3A3A3A;
+  --red:#E8001C;--red-dim:rgba(232,0,28,.12);--red-border:rgba(232,0,28,.25);
+  --w:#EDEAE5;--w2:#A0A0A0;--w3:#585858;--w4:#2A2A2A;
+  --D:'Bebas Neue',sans-serif;--S:'DM Sans',sans-serif;
+  --r8:8px;--r10:10px;--r12:12px;
+}
+html,body{font-family:var(--S);background:var(--bg);color:var(--w);height:100%;
+  min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;overflow:hidden}
+
+/* ─── SVG ICONS ─────────────────────────────────────────── */
+.ico{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.ico svg{display:block}
+
+/* ─── SHELL ──────────────────────────────────────────────── */
+.shell{position:fixed;inset:0;display:flex;flex-direction:column;max-width:480px;margin:0 auto}
+
+/* ─── HEADER ─────────────────────────────────────────────── */
+.hdr{
+  flex-shrink:0;z-index:20;display:flex;align-items:center;
+  justify-content:space-between;gap:10px;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 10px;
+  background:var(--s1);border-bottom:1px solid var(--b1);
+}
+.logo{display:flex;align-items:center;gap:8px}
+.logo-mark{
+  width:28px;height:28px;background:var(--red);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.logo-text{font-family:var(--D);font-size:17px;letter-spacing:3px;line-height:1;color:var(--w)}
+.logo-text span{color:var(--red)}
+.logo-sub{font-size:8px;color:var(--w3);letter-spacing:2px;text-transform:uppercase;margin-top:1px}
+.hdr-right{display:flex;align-items:center;gap:6px}
+
+/* pill button */
+.pill{
+  display:flex;align-items:center;gap:5px;padding:6px 11px;
+  border-radius:var(--r8);border:1px solid var(--b2);background:var(--s2);
+  cursor:pointer;-webkit-user-select:none;transition:background .15s,border-color .15s;
+}
+.pill:active{background:var(--s3)}
+.pill.accent{border-color:var(--red-border);background:var(--red-dim)}
+.pill.accent:active{background:rgba(232,0,28,.2)}
+.pill-label{font-family:var(--D);font-size:13px;letter-spacing:2px;color:var(--red)}
+.key-label{font-size:10px;font-weight:600;color:var(--w3)}
+.key-dot{width:6px;height:6px;border-radius:50%;background:var(--w4);flex-shrink:0;transition:background .3s,box-shadow .3s}
+.key-dot.active{background:#22c55e;box-shadow:0 0 6px #22c55e}
+
+/* ─── VIEWFINDER ─────────────────────────────────────────── */
+.vf{
+  flex:1;position:relative;overflow:hidden;background:#000;
+  display:flex;align-items:center;justify-content:center;
+  min-height:0;
+}
+
+/* idle */
+.vf-idle{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;
+  pointer-events:none;transition:opacity .3s;z-index:2;
+}
+.vf.has-photo .vf-idle{opacity:0}
+.idle-ring{
+  width:64px;height:64px;border-radius:50%;
+  border:1.5px solid rgba(232,0,28,.4);
+  display:flex;align-items:center;justify-content:center;
+  animation:breathe 2.6s ease-in-out infinite;
+}
+.idle-ring-inner{
+  width:46px;height:46px;border-radius:50%;
+  border:1px solid rgba(232,0,28,.15);
+  display:flex;align-items:center;justify-content:center;
+}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.08);opacity:1}}
+.idle-hint{font-size:9px;font-weight:600;color:var(--w3);letter-spacing:2px;text-transform:uppercase}
+/* corners */
+.vf-idle::before,.vf-idle::after{
+  content:'';position:absolute;width:22px;height:22px;
+  border-color:rgba(232,0,28,.28);border-style:solid;
+}
+.vf-idle::before{top:20px;left:20px;border-width:1.5px 0 0 1.5px}
+.vf-idle::after{bottom:20px;right:20px;border-width:0 1.5px 1.5px 0}
+
+/* photo — contain = no zoom */
+.vf-photo{
+  max-width:100%;max-height:100%;width:auto;height:auto;
+  object-fit:contain;display:block;position:relative;z-index:1;
+  opacity:0;transition:opacity .3s,filter .35s;
+}
+.vf.has-photo .vf-photo{opacity:1}
+.vf.scanning .vf-photo{filter:brightness(.25) saturate(0)}
+
+/* scan beam */
+.vf-beam{
+  position:absolute;left:0;right:0;height:1.5px;top:0;z-index:4;opacity:0;
+  background:linear-gradient(90deg,transparent,var(--red) 40%,rgba(255,255,255,.6) 50%,var(--red) 60%,transparent);
+}
+.vf.scanning .vf-beam{opacity:1;animation:beam 1.9s linear infinite}
+@keyframes beam{0%{top:0}100%{top:100%}}
+
+/* scan overlay */
+.vf-scan{
+  position:absolute;inset:0;z-index:3;opacity:0;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  transition:opacity .25s;
+}
+.vf.scanning .vf-scan{opacity:1}
+.scan-label{font-family:var(--D);font-size:20px;letter-spacing:8px;color:var(--red);animation:flk .2s infinite alternate}
+@keyframes flk{from{opacity:.55}to{opacity:1}}
+.scan-track{width:130px;height:1.5px;background:rgba(255,255,255,.06);border-radius:1px;overflow:hidden}
+.scan-fill{height:100%;width:0%;background:var(--red);transition:width .3s}
+.scan-sub{font-size:8px;color:rgba(255,255,255,.3);letter-spacing:2px;text-transform:uppercase;text-align:center;padding:0 24px}
+
+/* loader */
+.vf-loader{
+  position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.72);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+}
+.vf.loading .vf-loader{display:flex}
+.spinner{width:24px;height:24px;border:1.5px solid var(--b3);border-top-color:var(--red);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-txt{font-size:9px;color:var(--w3);letter-spacing:2px;text-transform:uppercase}
+
+/* ─── BOTTOM BAR ─────────────────────────────────────────── */
+.bottom{
+  flex-shrink:0;z-index:20;
+  background:var(--s1);border-top:1px solid var(--b1);
+  padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 12px);
+}
+
+input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.btn-row{display:flex;align-items:stretch;gap:8px}
+.btn-row.hidden{display:none}
+
+/* gallery */
+.btn-gallery{
+  display:flex;align-items:center;gap:6px;padding:0 14px;
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--r10);
+  cursor:pointer;-webkit-user-select:none;flex-shrink:0;transition:background .15s;
+  height:52px;
+}
+.btn-gallery:active{background:var(--s3)}
+.btn-gallery-lbl{font-size:11px;font-weight:600;color:var(--w3)}
+
+/* vision / analyze — big red button */
+.btn-main{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:9px;
+  background:var(--red);border-radius:var(--r10);border:none;
+  cursor:pointer;-webkit-user-select:none;-webkit-appearance:none;
+  height:52px;transition:filter .15s,transform .1s;
+  text-decoration:none;
+}
+.btn-main:active{transform:scale(.97);filter:brightness(1.12)}
+.btn-main:disabled{opacity:.3;pointer-events:none}
+.btn-main-label{font-family:var(--D);font-size:20px;letter-spacing:4px;color:#fff;line-height:1}
+.btn-main-sub{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:1px;margin-top:2px}
+
+/* change */
+.btn-change{
+  display:flex;align-items:center;gap:6px;padding:0 13px;
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--r10);
+  cursor:pointer;-webkit-user-select:none;flex-shrink:0;transition:background .15s;
+  height:52px;font-size:11px;font-weight:600;color:var(--w3);
+}
+.btn-change:active{background:var(--s3)}
+
+/* ─── RESULT SHEET ───────────────────────────────────────── */
+.sheet{
+  position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.68);
+  display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity .28s;
+}
+.sheet.open{opacity:1;pointer-events:all}
+.sheet-inner{
+  width:100%;max-width:480px;margin:0 auto;
+  background:var(--s1);border-radius:16px 16px 0 0;
+  max-height:88dvh;display:flex;flex-direction:column;
+  transform:translateY(100%);transition:transform .38s cubic-bezier(.16,1,.3,1);
+}
+.sheet.open .sheet-inner{transform:translateY(0)}
+
+.sheet-top{
+  flex-shrink:0;display:flex;align-items:center;gap:10px;
+  padding:12px 16px 10px;border-bottom:1px solid var(--b1);
+}
+.sheet-back{
+  width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--r8);
+  cursor:pointer;-webkit-user-select:none;flex-shrink:0;transition:background .15s;
+  font-size:14px;color:var(--w2);
+}
+.sheet-back:active{background:var(--s3)}
+.sheet-title{font-family:var(--D);font-size:15px;letter-spacing:2px;color:var(--w);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-badge{font-size:8px;font-weight:700;color:var(--red);letter-spacing:1.5px;text-transform:uppercase;background:var(--red-dim);border:1px solid var(--red-border);padding:2px 7px;border-radius:3px;flex-shrink:0}
+
+.sheet-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* result sections */
+.res-hero{padding:16px;border-bottom:1px solid var(--b1);position:relative;padding-left:19px}
+.res-hero::before{content:'';position:absolute;top:0;left:0;width:2.5px;height:100%;background:var(--red)}
+.res-cat{display:inline-block;padding:2px 7px;background:var(--red-dim);border-radius:3px;font-size:8px;font-weight:700;color:var(--red);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px}
+.res-name{font-family:var(--D);font-size:clamp(22px,6.5vw,34px);letter-spacing:1px;line-height:1.05;color:var(--w);margin-bottom:5px}
+.res-desc{font-size:13px;color:var(--w3);line-height:1.6;margin-bottom:10px}
+.res-conf{display:flex;align-items:center;gap:10px}
+.res-conf-track{flex:1;height:2.5px;background:var(--b2);border-radius:2px;overflow:hidden}
+.res-conf-fill{height:100%;background:var(--red);border-radius:2px;width:0%;transition:width 1.1s cubic-bezier(.4,0,.2,1)}
+.res-conf-pct{font-family:var(--D);font-size:14px;color:var(--red);min-width:30px;text-align:right}
+
+.res-tags{display:flex;flex-wrap:wrap;gap:5px;padding:11px 16px;border-bottom:1px solid var(--b1)}
+.res-tag{padding:4px 9px;background:var(--s2);border:1px solid var(--b1);border-radius:3px;font-size:11px;font-weight:500;color:var(--w3);opacity:0;transform:scale(.88);transition:opacity .22s,transform .22s}
+.res-tag.on{opacity:1;transform:scale(1)}
+
+.res-sec{padding:13px 16px;border-bottom:1px solid var(--b1)}
+.res-sec:last-child{border-bottom:none;padding-bottom:28px}
+.res-sec-label{font-size:8px;font-weight:700;color:var(--w3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px}
+
+.match-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.match-title{font-size:12px;font-weight:600;color:var(--w3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:68%}
+.match-pct{font-family:var(--D);font-size:16px;color:var(--w)}
+.match-bar{height:2.5px;background:var(--b2);border-radius:2px;overflow:hidden;margin-bottom:10px}
+.match-bar-fill{height:100%;border-radius:2px;width:0%;transition:width 1.1s cubic-bezier(.4,0,.2,1)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{padding:4px 9px;border-radius:3px;font-size:11px;font-weight:600}
+.chip-t{background:var(--s2);color:var(--w3)}
+.chip-d{background:rgba(232,0,28,.08);color:#b85060}
+.chip-k{background:rgba(200,140,0,.08);color:#a07010}
+
+.ings{display:flex;flex-wrap:wrap;gap:5px}
+.ing{padding:4px 9px;background:var(--s2);border:1px solid var(--b1);border-radius:3px;font-size:11px;color:var(--w);opacity:0;transform:scale(.88);transition:opacity .22s,transform .22s}
+.ing.on{opacity:1;transform:scale(1)}
+
+.steps{}
+.step{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--b1);opacity:0;transform:translateX(-5px);transition:opacity .3s,transform .3s}
+.step:last-child{border-bottom:none}
+.step.on{opacity:1;transform:none}
+.step-n{width:20px;height:20px;min-width:20px;background:var(--red);color:#fff;border-radius:4px;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.step-t{font-size:13px;line-height:1.65;color:var(--w)}
+
+.tip{display:flex;gap:10px;padding:11px 12px;background:rgba(232,0,28,.04);border:1px solid rgba(232,0,28,.1);border-radius:7px;opacity:0;transition:opacity .5s}
+.tip.on{opacity:1}
+.tip-label{font-size:8px;font-weight:700;color:var(--red);letter-spacing:2px;text-transform:uppercase;margin-bottom:3px}
+.tip-chef{font-size:12px;font-weight:700;color:var(--red);flex-shrink:0;margin-top:2px}
+.tip-text{font-size:13px;color:#986070;line-height:1.6;font-style:italic}
+
+.facts{}
+.fact{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--b1);opacity:0;transform:translateY(5px);transition:opacity .3s,transform .3s}
+.fact:last-child{border-bottom:none}
+.fact.on{opacity:1;transform:none}
+.fact-bullet{width:20px;height:20px;min-width:20px;background:var(--s2);border:1px solid var(--b1);border-radius:4px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.fact-text{font-size:13px;line-height:1.65;color:var(--w)}
+
+/* ─── CHAT PANEL ─────────────────────────────────────────── */
+.chat-panel{
+  position:fixed;inset:0;z-index:50;max-width:480px;margin:0 auto;
+  background:var(--bg);display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .36s cubic-bezier(.16,1,.3,1);
+}
+.chat-panel.open{transform:translateX(0)}
+
+.chat-hdr{
+  flex-shrink:0;display:flex;align-items:center;gap:10px;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 10px;
+  background:var(--s1);border-bottom:1px solid var(--b1);
+}
+.chat-back{
+  width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--r8);
+  cursor:pointer;flex-shrink:0;-webkit-user-select:none;transition:background .15s;
+  font-size:13px;color:var(--w2);
+}
+.chat-back:active{background:var(--s3)}
+.chat-hdr-info{flex:1}
+.chat-hdr-name{font-family:var(--D);font-size:17px;letter-spacing:3px;color:var(--w);line-height:1}
+.chat-hdr-name span{color:var(--red)}
+.chat-hdr-sub{font-size:9px;color:var(--w3);letter-spacing:1px;margin-top:1px}
+.chat-status{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:600;color:var(--w3);letter-spacing:1px;flex-shrink:0}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#22c55e;box-shadow:0 0 5px #22c55e;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+.chat-messages{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 14px 6px;display:flex;flex-direction:column;gap:12px;
+  min-height:0;
+}
+
+/* bubbles */
+.bubble-wrap{display:flex;flex-direction:column;gap:3px;max-width:84%}
+.bubble-wrap.user{align-self:flex-end;align-items:flex-end}
+.bubble-wrap.ai{align-self:flex-start;align-items:flex-start}
+.bubble-sender{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--w3);margin-bottom:1px}
+.bubble{padding:10px 13px;font-size:13px;line-height:1.6;word-break:break-word}
+.bubble-wrap.ai .bubble{background:var(--s2);border:1px solid var(--b1);color:var(--w);border-radius:3px 11px 11px 11px}
+.bubble-wrap.user .bubble{background:var(--red);color:#fff;border-radius:11px 3px 11px 11px}
+.bubble-time{font-size:9px;color:var(--w4)}
+
+/* typing */
+.typing-wrap{align-self:flex-start;display:none}
+.typing-wrap.show{display:flex}
+.typing-bubble{padding:10px 14px;background:var(--s2);border:1px solid var(--b1);border-radius:3px 11px 11px 11px;display:flex;align-items:center;gap:4px}
+.typing-dot{width:5px;height:5px;border-radius:50%;background:var(--w3);animation:tdot 1.2s ease-in-out infinite}
+.typing-dot:nth-child(2){animation-delay:.18s}
+.typing-dot:nth-child(3){animation-delay:.36s}
+@keyframes tdot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}
+
+/* input row */
+.chat-input-area{
+  flex-shrink:0;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px);
+  background:var(--s1);border-top:1px solid var(--b1);
+  display:flex;align-items:flex-end;gap:7px;
+}
+.chat-attach{
+  width:38px;height:38px;background:var(--s2);border:1px solid var(--b1);
+  border-radius:var(--r8);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;-webkit-user-select:none;flex-shrink:0;transition:background .15s;
+}
+.chat-attach:active{background:var(--s3)}
+.chat-field{
+  flex:1;background:var(--s2);border:1px solid var(--b1);border-radius:var(--r10);
+  padding:9px 12px;font-family:var(--S);font-size:14px;color:var(--w);
+  outline:none;resize:none;line-height:1.5;min-height:38px;max-height:96px;
+  transition:border-color .2s;
+}
+.chat-field:focus{border-color:var(--red-border)}
+.chat-field::placeholder{color:var(--w4)}
+.chat-send{
+  width:38px;height:38px;background:var(--red);border:none;border-radius:var(--r8);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex-shrink:0;-webkit-appearance:none;
+  transition:filter .15s,transform .1s;
+}
+.chat-send:active{transform:scale(.94);filter:brightness(1.1)}
+.chat-send:disabled{opacity:.3;pointer-events:none}
+
+/* ─── API OVERLAY ────────────────────────────────────────── */
+.api-overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.82);
+  display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity .28s;
+}
+.api-overlay.open{opacity:1;pointer-events:all}
+.api-sheet{
+  width:100%;max-width:480px;margin:0 auto;background:var(--s1);
+  border-radius:16px 16px 0 0;
+  padding:6px 18px calc(env(safe-area-inset-bottom,0px) + 24px);
+  transform:translateY(100%);transition:transform .35s cubic-bezier(.16,1,.3,1);
+}
+.api-overlay.open .api-sheet{transform:translateY(0)}
+.api-drag{width:32px;height:4px;background:var(--b2);border-radius:2px;margin:8px auto 20px}
+.api-heading{font-family:var(--D);font-size:20px;letter-spacing:2px;color:var(--w);margin-bottom:4px}
+.api-note{font-size:12px;color:var(--w3);margin-bottom:16px;line-height:1.55}
+.api-note a{color:var(--red);text-decoration:none}
+.api-field-wrap{
+  display:flex;gap:8px;align-items:center;
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--r10);
+  padding:11px 13px;margin-bottom:12px;transition:border-color .2s;
+}
+.api-field-wrap:focus-within{border-color:var(--red-border)}
+.api-input{
+  flex:1;background:transparent;border:none;outline:none;
+  font-family:var(--S);font-size:14px;color:var(--w);min-width:0;
+}
+.api-input::placeholder{color:var(--w4)}
+.api-btn{
+  width:100%;padding:14px;background:var(--red);border:none;border-radius:var(--r10);
+  font-family:var(--D);font-size:18px;letter-spacing:3px;color:#fff;
+  cursor:pointer;-webkit-appearance:none;transition:filter .15s,transform .1s;
+}
+.api-btn:active{transform:scale(.98);filter:brightness(1.1)}
+.api-footer{font-size:10px;color:var(--w3);text-align:center;margin-top:10px;line-height:1.5}
+.api-footer a{color:var(--red);text-decoration:none}
+
+/* ─── TOAST ──────────────────────────────────────────────── */
+.toast{
+  position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);
+  left:50%;transform:translateX(-50%) translateY(8px);z-index:200;
+  background:#180606;border:1px solid rgba(232,0,28,.28);border-radius:var(--r8);
+  padding:9px 15px;font-size:12px;color:#e08080;
+  max-width:88vw;text-align:center;line-height:1.5;
+  opacity:0;transition:opacity .28s,transform .28s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- HEADER -->
+  <header class="hdr">
+    <div class="logo">
+      <div class="logo-mark">
+        <!-- eye icon -->
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <ellipse cx="8" cy="8" rx="7" ry="5" stroke="white" stroke-width="1.4"/>
+          <circle cx="8" cy="8" r="2.2" fill="white"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">ALEXIS <span>AI</span></div>
+        <div class="logo-sub">Vision artificielle</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="pill" id="keyBtn">
+        <div class="key-dot" id="keyDot"></div>
+        <span class="key-label" id="keyLabel">Clé API</span>
+      </div>
+      <div class="pill accent" id="chatOpenBtn">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+          <path d="M1 1h12v9H8l-4 3V10H1z" stroke="#E8001C" stroke-width="1.3" stroke-linejoin="round"/>
+        </svg>
+        <span class="pill-label">VISION</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEWFINDER -->
+  <div class="vf" id="vf">
+    <div class="vf-idle">
+      <div class="idle-ring">
+        <div class="idle-ring-inner">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <ellipse cx="10" cy="10" rx="9" ry="6.5" stroke="rgba(232,0,28,.6)" stroke-width="1.2"/>
+            <circle cx="10" cy="10" r="2.8" fill="rgba(232,0,28,.5)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="idle-hint">Appuyez pour photographier</div>
+    </div>
+    <img class="vf-photo" id="vfPhoto" src="" alt="">
+    <div class="vf-beam"></div>
+    <div class="vf-scan">
+      <div class="scan-label">VISION</div>
+      <div class="scan-track"><div class="scan-fill" id="scanFill"></div></div>
+      <div class="scan-sub" id="scanSub">Analyse en cours</div>
+    </div>
+    <div class="vf-loader">
+      <div class="spinner"></div>
+      <div class="loader-txt">Chargement</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM -->
+  <div class="bottom">
+    <!-- before photo -->
+    <div class="btn-row" id="rowBefore">
+      <label class="btn-gallery" for="iGal">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="1" width="14" height="14" rx="2" stroke="#585858" stroke-width="1.3"/>
+          <circle cx="5.5" cy="5.5" r="1.5" fill="#585858"/>
+          <path d="M1 11l4-4 3 3 2-2 5 5" stroke="#585858" stroke-width="1.3" stroke-linejoin="round"/>
+        </svg>
+        <span class="btn-gallery-lbl">Galerie</span>
+      </label>
+      <label class="btn-main" for="iCam">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+          <ellipse cx="8.5" cy="8.5" rx="7.5" ry="5.5" stroke="white" stroke-width="1.3"/>
+          <circle cx="8.5" cy="8.5" r="2.5" fill="white"/>
+        </svg>
+        <div>
+          <div class="btn-main-label">VISION</div>
+          <div class="btn-main-sub">Prendre une photo</div>
+        </div>
+      </label>
+    </div>
+    <!-- after photo -->
+    <div class="btn-row hidden" id="rowAfter">
+      <label class="btn-change" for="iChg">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2 7C2 4.24 4.24 2 7 2c1.66 0 3.13.8 4.06 2.03M12 7c0 2.76-2.24 5-5 5a4.99 4.99 0 01-4.06-2.03" stroke="#585858" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M1 4.5L2 7l2.5-1.5M13 9.5L12 7l-2.5 1.5" stroke="#585858" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Changer</span>
+      </label>
+      <button class="btn-main" id="analyzeBtn" type="button">
+        <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
+          <ellipse cx="8.5" cy="8.5" rx="7.5" ry="5.5" stroke="white" stroke-width="1.3"/>
+          <circle cx="8.5" cy="8.5" r="2.5" fill="white"/>
+        </svg>
+        <div>
+          <div class="btn-main-label">VISION</div>
+          <div class="btn-main-sub">Analyser</div>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT SHEET -->
+<div class="sheet" id="sheet">
+  <div class="sheet-inner">
+    <div class="sheet-top">
+      <div class="sheet-back" id="sheetBack">&#8592;</div>
+      <div class="sheet-title" id="sheetTitle">RESULTAT</div>
+      <div class="sheet-badge" id="sheetBadge">—</div>
+    </div>
+    <div class="sheet-scroll" id="sheetScroll"></div>
+  </div>
+</div>
+
+<!-- CHAT PANEL -->
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-hdr">
+    <div class="chat-back" id="chatBack">&#8592;</div>
+    <div class="chat-hdr-info">
+      <div class="chat-hdr-name">VISION <span>CHAT</span></div>
+      <div class="chat-hdr-sub">Assistant IA — pose n'importe quelle question</div>
+    </div>
+    <div class="chat-status">
+      <div class="status-dot"></div>
+      <span>EN LIGNE</span>
+    </div>
+  </div>
+  <div class="chat-messages" id="chatMessages"></div>
+  <div class="typing-wrap" id="typingWrap">
+    <div class="typing-bubble">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>
+  </div>
+  <div class="chat-input-area">
+    <label class="chat-attach" for="iChatImg" title="Joindre une image">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <path d="M8 1H4a3 3 0 00-3 3v7a3 3 0 003 3h7a3 3 0 003-3V7" stroke="#585858" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M11 1v5M8.5 3.5H13.5" stroke="#E8001C" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+    </label>
+    <textarea class="chat-field" id="chatField" placeholder="Message..." rows="1"></textarea>
+    <button class="chat-send" id="chatSend" type="button">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M7 12V2M2 7l5-5 5 5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<!-- API OVERLAY -->
+<div class="api-overlay" id="apiOverlay">
+  <div class="api-sheet">
+    <div class="api-drag"></div>
+    <div class="api-heading">CLE GROQ API</div>
+    <div class="api-note">
+      Gratuit, sans carte bancaire.<br>
+      <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> &rarr; Sign up &rarr; API Keys
+    </div>
+    <div class="api-field-wrap">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <circle cx="5.5" cy="5.5" r="4" stroke="#585858" stroke-width="1.3"/>
+        <path d="M8.5 8.5L13 13" stroke="#585858" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <input type="password" class="api-input" id="apiInput" placeholder="gsk_..." autocomplete="off" spellcheck="false">
+    </div>
+    <button class="api-btn" id="apiSaveBtn" type="button">ENREGISTRER</button>
+    <div class="api-footer">
+      Cle stockee uniquement sur cet appareil<br>
+      <a href="https://console.groq.com/keys" target="_blank">Obtenir une cle gratuite &rarr;</a>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- FILE INPUTS — label[for] = seule methode fiable iOS Safari -->
+<input type="file" id="iCam"     accept="image/*,image/heic,image/heif" capture="environment">
+<input type="file" id="iGal"     accept="image/*,image/heic,image/heif">
+<input type="file" id="iChg"     accept="image/*,image/heic,image/heif">
+<input type="file" id="iChatImg" accept="image/*,image/heic,image/heif">
+
+<script>
+// ════════════════════════════════════════════════════════════
+const GROQ  = "https://api.groq.com/openai/v1/chat/completions";
+const MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+
+// ── REFS ─────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const vf         = $('vf');
+const vfPhoto    = $('vfPhoto');
+const rowBefore  = $('rowBefore');
+const rowAfter   = $('rowAfter');
+const analyzeBtn = $('analyzeBtn');
+const scanFill   = $('scanFill');
+const scanSub    = $('scanSub');
+const sheet      = $('sheet');
+const sheetBack  = $('sheetBack');
+const sheetTitle = $('sheetTitle');
+const sheetBadge = $('sheetBadge');
+const sheetScroll= $('sheetScroll');
+const chatPanel  = $('chatPanel');
+const chatMsgs   = $('chatMessages');
+const typingWrap = $('typingWrap');
+const chatField  = $('chatField');
+const chatSend   = $('chatSend');
+const keyBtn     = $('keyBtn');
+const keyDot     = $('keyDot');
+const keyLabel   = $('keyLabel');
+const apiOverlay = $('apiOverlay');
+const apiInput   = $('apiInput');
+const apiSaveBtn = $('apiSaveBtn');
+const toastEl    = $('toast');
+
+let b64 = null;         // current photo for vision
+let analyzing = false;
+let chatBusy  = false;
+let chatHistory = [];   // [{role, content}] — kept as strings for text, arrays for images
+
+// ── API KEY ───────────────────────────────────────────────────
+let apiKey = localStorage.getItem('alexis_key') || '';
+syncKeyUI();
+if (!apiKey) setTimeout(() => openApi(), 800);
+
+function syncKeyUI() {
+  if (apiKey) {
+    keyDot.classList.add('active');
+    keyLabel.textContent = 'Cle active';
+  } else {
+    keyDot.classList.remove('active');
+    keyLabel.textContent = 'Cle API';
+  }
+}
+function openApi() { apiInput.value = apiKey; apiOverlay.classList.add('open'); }
+keyBtn.addEventListener('click', openApi);
+apiSaveBtn.addEventListener('click', () => {
+  const v = apiInput.value.trim();
+  if (!v) { showToast('Entre ta cle Groq (gsk_...)'); return; }
+  apiKey = v;
+  localStorage.setItem('alexis_key', v);
+  syncKeyUI();
+  apiOverlay.classList.remove('open');
+});
+apiOverlay.addEventListener('click', e => { if (e.target === apiOverlay) apiOverlay.classList.remove('open'); });
+
+// ── FILE PICK (vision) ────────────────────────────────────────
+$('iCam').addEventListener('change', e => pickVision(e));
+$('iGal').addEventListener('change', e => pickVision(e));
+$('iChg').addEventListener('change', e => pickVision(e));
+
+async function pickVision(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  vf.classList.add('loading');
+  try {
+    // createObjectURL: Safari handles HEIC natively via <img> decode
+    const blob = URL.createObjectURL(file);
+    const img  = await decodeImage(blob);
+    b64 = compress(img, 1024, 0.84);
+    vfPhoto.src = blob;          // display original blob (no zoom)
+    vf.classList.remove('loading');
+    vf.classList.add('has-photo');
+    rowBefore.classList.add('hidden');
+    rowAfter.classList.remove('hidden');
+    sheet.classList.remove('open');
+  } catch(err) {
+    vf.classList.remove('loading');
+    showToast(err.message);
+  }
+}
+
+// ── FILE PICK (chat) ──────────────────────────────────────────
+$('iChatImg').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const blob  = URL.createObjectURL(file);
+    const img   = await decodeImage(blob);
+    const imgB64 = compress(img, 1024, 0.84);
+    URL.revokeObjectURL(blob);
+    doChat(null, imgB64);
+  } catch(err) { showToast(err.message); }
+});
+
+// ── VISION ANALYZE ────────────────────────────────────────────
+const VISION_PROMPT = `Tu es une IA de reconnaissance visuelle. Analyse cette image precisement.
+Determine la categorie : FRIGO, ALIMENT, MONUMENT, ANIMAL, PLANTE, PRODUIT, ART, PAYSAGE, AUTRE.
+Reponds UNIQUEMENT avec un JSON valide, zero texte avant ou apres, zero markdown.
+
+Si categorie FRIGO ou ALIMENT :
+{"objet":"NOM EN MAJUSCULES","categorie":"FRIGO","confiance":95,"description":"Une phrase precise.","tags":["t1","t2","t3"],"recette":{"titre":"TITRE EN MAJUSCULES","duree":"X min","difficulte":"Facile","calories":"XXX kcal","correspondance":85,"ingredients":["ingredient 1","ingredient 2","ingredient 3"],"etapes":["Etape 1 complete.","Etape 2 complete.","Etape 3 complete.","Etape 4 complete.","Etape 5 complete."],"conseil":"Conseil du chef."}}
+
+Sinon :
+{"objet":"NOM EN MAJUSCULES","categorie":"MONUMENT","confiance":92,"description":"Description precise.","tags":["t1","t2","t3","t4"],"faits":[{"label":"A","texte":"Fait important 1."},{"label":"B","texte":"Fait important 2."},{"label":"C","texte":"Fait important 3."},{"label":"D","texte":"Fait important 4."},{"label":"E","texte":"Fait important 5."}]}
+
+Tout en francais.`;
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!b64 || analyzing) return;
+  if (!apiKey) { openApi(); return; }
+
+  analyzing = true;
+  analyzeBtn.disabled = true;
+  vf.classList.add('scanning');
+  sheet.classList.remove('open');
+  sheetScroll.innerHTML = '';
+  scanFill.style.width = '0%';
+  scanSub.textContent = 'Identification';
+
+  let pct = 0;
+  const ticker = setInterval(() => {
+    pct = Math.min(83, pct + Math.random() * 7 + 3);
+    scanFill.style.width = pct + '%';
+  }, 380);
+
+  try {
+    const raw = await callGroq([{
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } },
+        { type: 'text', text: VISION_PROMPT }
+      ]
+    }], 0.6, 1400);
+
+    clearInterval(ticker);
+    scanFill.style.width = '100%';
+
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Reponse invalide. Reessaie.');
+    const result = JSON.parse(match[0]);
+
+    await sleep(250);
+    vf.classList.remove('scanning');
+    renderResult(result);
+
+  } catch(err) {
+    clearInterval(ticker);
+    vf.classList.remove('scanning');
+    showToast(err.message);
+  } finally {
+    analyzing = false;
+    analyzeBtn.disabled = false;
+  }
+});
+
+// ── RENDER RESULT ─────────────────────────────────────────────
+function renderResult(r) {
+  const cat = (r.categorie || '').toUpperCase();
+  const isFood = cat === 'FRIGO' || cat === 'ALIMENT';
+  const conf = clamp(r.confiance | 0);
+
+  sheetTitle.textContent = r.objet || 'RESULTAT';
+  sheetBadge.textContent = r.categorie || '—';
+
+  let html = `
+    <div class="res-hero">
+      <div class="res-cat">${r.categorie || 'OBJET'}</div>
+      <div class="res-name">${r.objet || ''}</div>
+      <div class="res-desc">${r.description || ''}</div>
+      <div class="res-conf">
+        <div class="res-conf-track"><div class="res-conf-fill" id="cFill"></div></div>
+        <div class="res-conf-pct">${conf}%</div>
+      </div>
+    </div>
+    <div class="res-tags" id="rTags">
+      ${(r.tags || []).map(t => `<div class="res-tag">${t}</div>`).join('')}
+    </div>`;
+
+  if (isFood && r.recette) {
+    const rc = r.recette;
+    const mp = clamp(rc.correspondance | 0);
+    const mc = mp >= 70 ? '#22c55e' : mp >= 40 ? '#f97316' : '#E8001C';
+    html += `
+    <div class="res-sec">
+      <div class="res-sec-label">Recette proposee</div>
+      <div class="match-header">
+        <div class="match-title">${rc.titre || ''}</div>
+        <div class="match-pct">${mp}%</div>
+      </div>
+      <div class="match-bar"><div class="match-bar-fill" id="mFill" style="background:${mc}"></div></div>
+      <div class="chips">
+        <div class="chip chip-t">${rc.duree || '—'}</div>
+        <div class="chip chip-d">${rc.difficulte || '—'}</div>
+        <div class="chip chip-k">${rc.calories || '—'}</div>
+      </div>
+    </div>
+    <div class="res-sec">
+      <div class="res-sec-label">Ingredients</div>
+      <div class="ings" id="rIngs">
+        ${(rc.ingredients || []).map(x => `<div class="ing">${x}</div>`).join('')}
+      </div>
+    </div>
+    <div class="res-sec">
+      <div class="res-sec-label">Preparation</div>
+      <div class="steps" id="rSteps">
+        ${(rc.etapes || []).map((s, i) => `
+          <div class="step">
+            <div class="step-n">${i + 1}</div>
+            <div class="step-t">${s}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="res-sec">
+      <div class="tip" id="rTip">
+        <div class="tip-chef">Chef</div>
+        <div><div class="tip-label">Conseil</div><div class="tip-text">${rc.conseil || ''}</div></div>
+      </div>
+    </div>`;
+  } else {
+    html += `
+    <div class="res-sec">
+      <div class="res-sec-label">Informations</div>
+      <div class="facts" id="rFacts">
+        ${(r.faits || []).map((f, i) => `
+          <div class="fact">
+            <div class="fact-bullet"><span style="font-size:10px;font-weight:700;color:var(--red)">${f.label || String.fromCharCode(65+i)}</span></div>
+            <div class="fact-text">${f.texte}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  sheetScroll.innerHTML = html;
+  sheet.classList.add('open');
+
+  // animate bars
+  raf(() => {
+    const cf = $('cFill'); if (cf) setTimeout(() => cf.style.width = conf + '%', 60);
+    const mf = $('mFill'); if (mf) setTimeout(() => mf.style.width = clamp((r.recette?.correspondance|0)) + '%', 100);
+  });
+
+  // stagger items
+  all('#rTags .res-tag').forEach((el, i)  => setTimeout(() => el.classList.add('on'), i*45 + 70));
+  all('#rIngs .ing').forEach((el, i)      => setTimeout(() => el.classList.add('on'), i*45 + 90));
+  all('#rSteps .step').forEach((el, i)    => setTimeout(() => el.classList.add('on'), i*75 + 140));
+  all('#rFacts .fact').forEach((el, i)    => setTimeout(() => el.classList.add('on'), i*75 + 90));
+  const tip = $('rTip'); if (tip) setTimeout(() => tip.classList.add('on'), (r.recette?.etapes?.length || 5)*75 + 300);
+}
+
+sheetBack.addEventListener('click', () => sheet.classList.remove('open'));
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.classList.remove('open'); });
+
+// ── CHAT ──────────────────────────────────────────────────────
+$('chatOpenBtn').addEventListener('click', () => {
+  chatPanel.classList.add('open');
+  if (chatHistory.length === 0) addWelcome();
+});
+$('chatBack').addEventListener('click', () => chatPanel.classList.remove('open'));
+
+function addWelcome() {
+  addBubble('ai', 'Bonjour. Je suis VISION, ton assistant IA. Envoie une photo ou pose une question — recettes, histoire, science, tout ce que tu veux.');
+}
+
+// auto-resize textarea
+chatField.addEventListener('input', () => {
+  chatField.style.height = 'auto';
+  chatField.style.height = Math.min(chatField.scrollHeight, 96) + 'px';
+});
+chatField.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); triggerChat(); }
+});
+chatSend.addEventListener('click', triggerChat);
+
+function triggerChat() {
+  const txt = chatField.value.trim();
+  if (!txt || chatBusy) return;
+  chatField.value = '';
+  chatField.style.height = 'auto';
+  doChat(txt, null);
+}
+
+async function doChat(userText, imageB64) {
+  if (chatBusy) return;
+  if (!apiKey) { openApi(); chatPanel.classList.remove('open'); return; }
+
+  chatBusy = true;
+  chatSend.disabled = true;
+
+  // Display user bubble
+  addBubble('user', userText || '[Image jointe]');
+
+  // Groq requires: plain string for text-only, array when image is included
+  let userContent;
+  if (imageB64) {
+    userContent = [
+      { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageB64}` } },
+      { type: 'text', text: userText || 'Analyse cette image en detail.' }
+    ];
+  } else {
+    userContent = userText;
+  }
+
+  // Add to history
+  chatHistory.push({ role: 'user', content: userContent });
+
+  // Show typing
+  typingWrap.classList.add('show');
+  scrollChat();
+
+  try {
+    const systemMsg = {
+      role: 'system',
+      content: 'Tu es VISION, un assistant IA integre dans Alexis AI Vision. Tu reponds toujours en francais, de facon concise et utile. Tu peux analyser des images, proposer des recettes, expliquer l\'histoire, repondre a toutes les questions. Sois direct et chaleureux.'
+    };
+
+    // Trim history to last 10 turns to avoid token overflow
+    const recentHistory = chatHistory.slice(-10);
+    const messages = [systemMsg, ...recentHistory];
+
+    const reply = await callGroq(messages, 0.72, 700);
+
+    chatHistory.push({ role: 'assistant', content: reply });
+    typingWrap.classList.remove('show');
+    addBubble('ai', reply);
+
+  } catch(err) {
+    typingWrap.classList.remove('show');
+    addBubble('ai', 'Erreur : ' + err.message);
+  } finally {
+    chatBusy = false;
+    chatSend.disabled = false;
+  }
+}
+
+function addBubble(role, text) {
+  const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const wrap = document.createElement('div');
+  wrap.className = `bubble-wrap ${role}`;
+  wrap.innerHTML = `
+    ${role === 'ai' ? '<div class="bubble-sender">Alexis AI</div>' : ''}
+    <div class="bubble">${text.replace(/\n/g, '<br>')}</div>
+    <div class="bubble-time">${now}</div>
+  `;
+  chatMsgs.appendChild(wrap);
+  scrollChat();
+}
+
+function scrollChat() {
+  setTimeout(() => { chatMsgs.scrollTop = chatMsgs.scrollHeight; }, 40);
+}
+
+// ── GROQ API CALL ─────────────────────────────────────────────
+async function callGroq(messages, temperature, maxTokens) {
+  const res = await fetch(GROQ, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({ model: MODEL, messages, temperature, max_tokens: maxTokens })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Erreur HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Reponse vide du modele.');
+  return content;
+}
+
+// ── IMAGE UTILS ───────────────────────────────────────────────
+function decodeImage(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload  = () => res(img);
+    img.onerror = () => rej(new Error('Format non supporte. Essaie JPG ou PNG.'));
+    img.src = src;
+  });
+}
+
+function compress(img, maxPx, quality) {
+  let w = img.naturalWidth  || img.width  || 800;
+  let h = img.naturalHeight || img.height || 600;
+  if (w > maxPx || h > maxPx) {
+    const r = Math.min(maxPx / w, maxPx / h);
+    w = Math.round(w * r); h = Math.round(h * r);
+  }
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  let data = '', q = quality;
+  do {
+    data = c.toDataURL('image/jpeg', q).split(',')[1];
+    q    = Math.round((q - 0.1) * 10) / 10;
+  } while (data.length > 4 * 1024 * 1024 && q > 0.2);
+  return data;
+}
+
+// ── MISC UTILS ────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4000);
+}
+function clamp(n)   { return Math.min(100, Math.max(0, n || 0)); }
+function sleep(ms)  { return new Promise(r => setTimeout(r, ms)); }
+function raf(fn)    { requestAnimationFrame(fn); }
+function all(sel)   { return Array.from(document.querySelectorAll(sel)); }
+</script>
+</body>
+</html>
